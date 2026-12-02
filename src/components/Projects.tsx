@@ -10,7 +10,7 @@ const projectMeta = [
     links: [{ label: "traystorageconnect.com", href: "https://traystorageconnect.com" }],
   },
   {
-    tech: ["Swift", "Objective-C", "Java", "Android SDK", "Supabase", "Kakao / Naver SDK"],
+    tech: ["Swift", "Objective-C", "Java", "Android SDK", "Kakao / Naver SDK"],
     // 인수·재개발한 4종 전부 스토어 게시 중 (iOS 최종 2026-05, 본인 작업분 반영)
     links: [
       { label: "App Store (KR)", href: "https://apps.apple.com/kr/app/traystorage-view/id1608315959" },
