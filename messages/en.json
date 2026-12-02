@@ -18,14 +18,14 @@
     "title": "By the numbers",
     "items": [
       {
-        "value": "1,256",
+        "value": "1,160",
         "unit": "",
         "label": "commits · Nov 2025 – present"
       },
       {
-        "value": "76,703",
+        "value": "55,414",
         "unit": "LOC",
-        "label": "TypeScript · excl. tests & comments"
+        "label": "Codebase"
       },
       {
         "value": "146",
@@ -44,7 +44,7 @@
     "subtitle": "From planning to engineering",
     "description1": "I joined as a product planner, but with no engineers on staff my specs never got built. Building them myself turned out to be faster, so I did — and after shipping the product I moved into an engineering role.",
     "description2": "I now own the entire web service and the native apps. Subscription billing, multi-tenant security, native NFC integration and LLM-based document search were all built and debugged in live production, with external customer companies signed up.",
-    "description3": "There was no engineering process in place, so I introduced one as needed — version control, database migrations, architecture documentation, security audits, CI gates and an E2E test harness.",
+    "description3": "There was no engineering process in place, so I introduced one as needed — version control, database migrations, architecture documentation, security audits, CI gates, backups and failure monitoring.",
     "timelineTitle": "Process I introduced",
     "timeline": [
       {
@@ -79,13 +79,13 @@
       },
       {
         "when": "2026.10",
-        "what": "CI security & dependency gates",
-        "why": "Policy and dependency checks were manual"
+        "what": "CI security gates, daily backups",
+        "why": "Zero restorable backups; policy and dependency checks were manual"
       },
       {
         "when": "2026.11",
-        "what": "Functional audit, E2E harness & handover docs",
-        "why": "Operations must continue with no engineer on staff"
+        "what": "Unattended operations & handover docs",
+        "why": "Failures must be noticed with no engineer on staff"
       }
     ]
   },
@@ -105,7 +105,7 @@
       "OCR & PII masking",
       "App Store & Play deployment",
       "Security audits",
-      "E2E scenario testing",
+      "Monitoring & backups",
       "CI security gates"
     ]
   },
@@ -119,37 +119,44 @@
         "period": "Nov 2025 – present",
         "summary": "A B2B document management SaaS paired with NFC-tagged physical storage trays. I handled architecture, development, deployment and operations end to end.",
         "highlights": [
-          "Built subscription billing and migrated payment providers twice — billing-key recurring payments, per-seat settlement, refunds, webhooks",
-          "Enforced multi-tenant isolation in the database — 146 row-level security policies, verified by a CI policy linter and a user-perspective tenant harness",
-          "Natural-language document search on 20 LLM function-calling tools — moved from vector RAG to an agent loop, with per-company AI cost budgets",
-          "Cold first visit cut from ~7MB to the 1MB range, entry bundle 449K → 313K — regressions blocked by a build-size ratchet"
+          "Built subscription billing and migrated payment providers twice",
+          "Enforced multi-tenant isolation at the database level (146 row-level security policies)",
+          "Natural-language document search on 20 LLM function-calling tools, migrated away from vector RAG",
+          "Performance, security and operations pinned down by automated checks — entry-size ratchet, RLS policy linter, exposure harness, restore-verified backups"
         ],
         "details": [
-          "Certificate tamper detection — checkout and disposal certificates are sealed by the server into a per-company hash-chain ledger right after issue, and a single file is enough to check whether it is the original.",
-          "Subscription expiry was enforced in the UI but missing from four data-layer functions; I closed the gap with one added line per function.",
-          "Seven classes of personal data (national ID, driver's licence, passport, card, two phone formats, email) are detected in OCR output and masked on the source image.",
+          "Pricing constants had to be duplicated across the browser and Deno edge runtimes, so I locked them together with a contract test that parses the edge sources and compares them against the client constant. If the values drift, the test fails.",
+          "Subscription expiry was enforced in the UI but not in four data-layer functions, so expired subscriptions still passed quota checks. I reproduced each existing definition and added exactly one line to each.",
           "Six-language localization — five of them include the full terms of service and privacy policy, with revisions that switch over automatically on their effective date.",
-          "Before handover: an eight-part functional audit (61 candidate defects, 39 confirmed) and a headless-browser E2E harness to fix them and keep them fixed."
+          "Seven classes of personal data (national ID, driver's licence, passport, card, two phone formats, email) are detected by regex in OCR output and masked on the source image.",
+          "Redesigned the AI chatbot from 'search first, then LLM' into an agent loop where search is a tool the model calls when it needs it (router v2). A company aggregate snapshot rides on the last turn, so aggregate questions finish in a single call, and the system prompt stays identical across requests to serve as a cache prefix. Rolling out to internal companies first behind a switch.",
+          "Measured edge-function cold starts (1.0s warm, 7.7s after idle) and removed the variance with a 10-minute warming cron. Confirmed that unauthenticated calls are stopped at the gateway before the function even boots, so the warmer uses the public anon key and runs only to the 401 point — quotas and logs are untouched.",
+          "All four edge functions that call OpenAI now pass a company monthly budget (proportional to plan price) and a platform monthly cap, with token usage × unit price recorded in a ledger. Onboarding suggestions — a new customer's first impression — are never blocked, but are excluded from the totals so one account cannot stall AI for everyone.",
+          "Cut the cold first visit from roughly 7MB to the 1MB range — the background video was 87% of it (deferred load), immutable caching for content-hashed assets, social icons 271KB→19KB, GTM moved after first paint. The entry bundle went from 449K to 313K with dynamic store imports and lazy auth pages, and the login gate from four round trips to one RPC. A ratchet measures entry bytes at the end of every build (warn 330KiB, fail 400KiB) so the regression cannot ship.",
+          "CI runs an RLS policy linter (replays migrations in order and checks only the final policies, catching admin branches that lack a company comparison), a dependency-vulnerability gate that only passes exceptions with a written reason, and a test that fails if a secret reaches the browser bundle. Against the live database I run seven exposure checks for unauthenticated access and a tenant harness that counts other companies' rows from a user's point of view.",
+          "The free plan has no automatic backups, so I built daily backups myself — dump from the same snapshot as a row-count transaction, actually restore into a same-version Postgres container, compare row counts per table, and upload to R2 only when they match. The retention-pruning logic is tested in CI.",
+          "Before handover: an eight-part functional audit (61 candidate defects, 39 verified) and an E2E scenario harness that drives every sidebar tab in a headless browser against an isolated local Supabase stack, fixing defect batches #33–#45. Heartbeats on four scheduled jobs, a public health endpoint, an operations guide for the CEO and a maintenance proposal left the service in a state where failures are noticed without an engineer on staff."
         ]
       },
       {
         "title": "Four native apps taken over and rebuilt",
         "kind": "Brownfield takeover",
-        "period": "Jan 2026 – Dec 2026",
+        "period": "Jan 2026 – Jul 2026",
         "summary": "Took over four apps that had been outsourced and then left unmaintained for roughly 22 months. They were listed on the stores, but the product's core NFC flow was entirely broken and Naver sign-in was impossible because the external API it called had been retired.",
         "highlights": [
+          "Secured all four takeover baselines — the pre-takeover code can be checked out and built to reproduce the original state",
           "Restored the NFC flow — three independent causes (zero intent filters, a dependency on the discontinued Firebase Dynamic Links, NDEF records in the wrong order) traced and replaced with locally assembled deep links",
-          "Fixed Naver sign-in — replaced the retired XML endpoint with the current JSON API and surfaced silent failures through a callback",
-          "Merged the Korean and English Android apps into one codebase with product flavors — 94.7% duplication, each app's applicationId and signing key kept so existing installs still update",
-          "Security pass before handover — plaintext HTTP APIs moved to HTTPS, passwords and tokens stored in plaintext on device moved to the Keychain and encrypted storage (all four apps)"
+          "Fixed Naver sign-in — replaced the retired XML endpoint with the current JSON API and surfaced silent failures through a callback"
         ],
         "details": [
-          "iOS LSApplicationQueriesSchemes cut from 66 to 49 — Apple only honours the first 50, so canOpenURL had silently returned false for Chrome and Google Maps at positions 51–66.",
-          "Cleared a Google Play rejection by removing READ_MEDIA_IMAGES and switching to the system photo picker rather than rewording the rationale — 84 lines less code.",
-          "Fixed a defect where registering a popup notice broke the main screen for every user (a non-static inner class Gson could not deserialise).",
-          "Modernised a 2022 toolchain — Alamofire 4→5, Firebase 8→10, Kingfisher 5→7, GoogleSignIn 6→7 — and rewrote the broken call sites."
+          "Cut iOS LSApplicationQueriesSchemes from 66 entries to 49. Apple only honours the first 50, and Chrome and Google Maps sat at positions 65 and 66 — canOpenURL had been returning false for them the whole time, with no visible symptom.",
+          "Modernised a 2022 toolchain: Alamofire 4→5, Firebase 8→10, Kingfisher 5→7, GoogleSignIn 6→7, Kakao SDK v2, Facebook SDK removed, deployment target 15. Major-version upgrades broke the call sites, which I rewrote.",
+          "Cleared a Google Play rejection by removing the READ_MEDIA_IMAGES permission entirely rather than rewording its rationale, switching to the system photo picker — 84 lines less code.",
+          "Fixed defects including a non-static inner class Gson could not deserialise (registering a popup notice broke the main screen for every user), five error codes that disagreed with the server, and three null-pointer crashes on social sign-up profiles.",
+          "Removed a first-launch gate that demanded five permissions including location with no explanation and blocked entry if declined. Permissions are now requested from onboarding after stating their purpose — the app never called a location API anywhere.",
+          "Inherited a structure where Korean and English shipped as duplicated projects. Measured duplication at 94.7% on Android and 83% on iOS: consolidatable via product flavors and Xcode targets, but deferred because all four apps were already listed and changing applicationId risks the update path."
         ],
-        "storeNote": "All four are live — every listing runs a build containing my work (iOS last updated May 2026). The pre-handover security pass is in the next release build."
+        "storeNote": "All four are live — every listing runs a build containing my work (iOS last updated May 2026)"
       },
       {
         "title": "Native wrapper rebuilt from scratch",
@@ -157,15 +164,19 @@
         "period": "May 2026 – present",
         "summary": "An outsourced native wrapper stalled because NFC was never implemented, and the source code was never handed over. I rebuilt it from requirements alone, with nothing to reference.",
         "highlights": [
-          "NFC is structurally impossible through a web view alone — wrote four custom Capacitor plugins (NFC, push, speech-to-text, downloads)",
+          "NFC is structurally impossible through a web view alone — it requires a hand-written native bridge",
+          "Wrote four custom Capacitor plugins (NFC, push, speech-to-text, downloads)",
           "All code now owned in-house, removing the dependency on the vendor",
-          "iOS NFC writes failed for 14 weeks — the cause was an unregistered bridge, not the code. Fixed in half a day once the raw error was visible; recorded in a postmortem with prevention rules",
-          "Four App Store rejections under guideline 3.1.1 — reconstructed the reviewer's path from operational logs and redefined the iOS app as sign-in only"
+          "iOS NFC writes failed for 14 weeks — the cause was an unregistered bridge, not the code; recorded in a postmortem with prevention rules"
         ],
         "details": [
+          "On iOS, Core NFC is a native-only API unreachable from WKWebView; on Android, Web NFC is disabled by default inside a WebView. Wrapping the web app was never going to be enough on its own.",
           "Tag detection runs through a three-tier intent filter: tags carrying the service URL (NDEF_DISCOVERED), NDEF-formatted tags (TECH_DISCOVERED), and a catch-all for unformatted tags (TAG_DISCOVERED).",
-          "Recorded that seven diagnostic agents run in parallel shared the premise 'the code executes' and confirmed one hypothesis seven times; diagnosis is now split along the execution chain (call → registration → entry → session).",
-          "Web bundles ship over the air; releases that change native code raise a minimum-native-version gate alongside, so a fresh install never runs a stale embedded bundle against new native code."
+          "Configured universal links and app links, and complied with App Store guideline 3.1.1 by hiding payment UI in iOS builds — the replacement copy also avoids naming an external storefront, which 3.1.3 prohibits.",
+          "iOS NFC writes failed for 14 weeks. Five rounds of diagnosis dug into the Core NFC session code, but the four plugins had never been registered with the Capacitor 8 bridge, so that code had never run a single line. The decisive raw error ('not implemented') was being replaced by a generic message in a catch block; once it was seen, the fix took half a day. The postmortem set rules: after two ineffective fixes, stop analysing code and prove reachability first; never launder error text; verify the bridge in the simulator, without hardware.",
+          "It also records that seven diagnostic agents run in parallel shared the premise 'the code executes' and confirmed one hypothesis seven times. Diagnosis is now split along the execution chain (call → registration → entry → session), with one role reserved for attacking the shared premises.",
+          "Web bundles ship over the air; releases that change native code raise a minimum-native-version gate alongside, to manage the window where a fresh install's first launch still runs the embedded older bundle.",
+          "Four App Store rejections under guideline 3.1.1 (access to external purchase mechanisms). I reconstructed the reviewer's path from operational logs (two Apple sign-in attempts during review, zero new accounts), compared apps approved after the same wording, and redefined the iOS app as sign-in only — sign-up, invitations and social login removed. The chatbot also avoids pricing and billing when the request comes from iOS."
         ]
       }
     ],
@@ -189,7 +200,7 @@
     "period": "Jun 2026 – present",
     "name": "Desktop Pet World",
     "tagline": "Two LLM pets and their real-time 3D world, living on the desktop all day — 2.1.0, first public release ready",
-    "summary": "Started as a fork of the open-source desktop-pet app super-agent-party with a new 3D world layered on top, then extracted only the world, the pets and their API into a standalone app (Electron tray + FastAPI) with zero borrowed code. The two pets run on the user's own LLM key (BYOK), and the render pipeline is designed around Apple Silicon thermals.",
+    "summary": "Started as a fork of the open-source desktop-pet app super-agent-party with an entirely new 3D world layered on top; in November I extracted only the world, the pets and their API into a standalone app (Electron tray + FastAPI) with zero borrowed code. The old app's LLM features were rewritten clean-room as 20 modules, while the render pipeline designed around Apple Silicon thermals and the performance, regression and balance harnesses carry over. The two pets run on the user's own LLM key (BYOK) with per-pet memory and TTS, roam the desktop in transparent always-on-top windows, and operate the Mac on request.",
     "stats": [
       {
         "value": "587",
@@ -209,10 +220,15 @@
       }
     ],
     "highlights": [
-      "**Two LLM-driven pets with their own memory** — they chat through a per-pet brain with server-side sessions and TTS, keep daily diaries, and roam the desktop in transparent always-on-top windows",
-      "**Render pipeline redesigned under a thermal budget** — a post-processing chain stacking ~19 fullscreen passes per frame replaced with a single forward pass plus MSAA; idle-aware frame tiering at 60/30/15fps",
-      "**From fork to standalone app** — measured that the world touched borrowed code in only three places (two settings reads, one LLM client) and lifted my own files into a new repository. World engine moved with zero line changes, Python dependencies 73 → 9",
-      "**2.1.0, first public release, ready** — pre-release security review (all 2 Critical and 6 High fixed), PyInstaller bundle 181 → 121MB, a macOS/Windows CI matrix with a notarization pipeline"
+      "**Two LLM-driven pets with their own memory** — a chick and a puppy chat through a per-pet brain with server-side sessions and TTS, keep daily diaries, cook for each other, and speak up on world events (auroras, rainbows)",
+      "**Desktop companion mode** — the same pets roam the desktop itself in per-pet transparent always-on-top windows with tight hitboxes and per-window chat, sharing one brain with the 3D world",
+      "**Render pipeline redesigned under a thermal budget** — removed a post-processing chain (GTAO, bloom) stacking ~19 fullscreen passes per frame, replaced with a single forward pass plus MSAA. Idle-aware frame tiering at 60/30/15fps",
+      "**Three self-built verification harnesses** — a headless smoke test with a draw-call ceiling assertion, an fps/CPU probe across idle states, and a Monte Carlo balance simulator running 400 virtual days",
+      "**Away-day simulation** — days you never connect are simulated from a date seed and written up as a diary entry from the pet's point of view, then folded into the world log",
+      "**From fork to standalone app** — rather than keep cutting the upstream code that survived five trimming rounds (78 routes, 51 modules), I measured that the world touched borrowed code in only three places (two settings reads, one LLM client) and lifted my own files into a new repository. World engine moved with zero line changes, the 1,612-line server world section with one function swapped, Python dependencies 73 → 9",
+      "**20 LLM features rewritten clean-room** — chat tab (streaming, regenerate, search, export, PDF/Word attachments), vision, keyless web search, recall over conversations and diaries (RAG), provider profiles with per-purpose routing, voice (macOS say TTS, Apple Speech ASR), scheduled behaviors and pet-set reminders, a bond meter, translation, image generation, an OpenAI-compatible /v1. One module per feature; shared code reaches features only through a hook list",
+      "**Computer use — the pet operates the Mac** — a Swift helper (CGEvent, screencapture) and a tool loop that feeds screenshots back as vision. A pet's suggestion starts only when the owner presses ▶ Run, shell commands ask again, dangerous commands are refused after normalisation, and child processes get an environment stripped of keys",
+      "**Release-ready (BYOK, no server) — 2.1.0, first public release** — onboarding, settings-version migrations, personal engravings made configurable (one codebase for the private and public builds), LAN off by default with a token, PyInstaller bundle 181 → 121MB, a macOS/Windows CI matrix with a notarization pipeline, a pre-release security review (all 2 Critical and 6 High fixed), bilingual FAQ and guides"
     ],
     "tech": [
       "three.js",
@@ -257,11 +273,16 @@
     ],
     "galleryNote": "A few frames from the running app.",
     "details": [
-      "**Computer use** — a Swift helper (CGEvent, screencapture) and a tool loop that feeds screenshots back as vision. Actions run only when the owner approves, and dangerous commands are refused after normalisation.",
-      "**20 LLM features rewritten clean-room** — one module per feature; shared code reaches features only through a hook list.",
-      "**Self-built verification harnesses** — a headless smoke test asserting draw calls ≤ 250, an fps/CPU probe across idle states, and a Monte Carlo balance simulator running 400 virtual days.",
-      "**Storage layer hardened after a real incident** — following data loss, the write path was rebuilt around atomic replace (tmp + fsync + rename), generational backups and corruption quarantine.",
-      "**Packaged-app launch test** — running it isolated with no node on PATH showed the headline feature depended on a system node; added an Electron utilityProcess path."
+      "**Storage layer hardened after a real incident** — following data loss, the write path was rebuilt around atomic replace (tmp + fsync + rename), generational backups, corruption quarantine and a three-step recovery ladder.",
+      "**3D modelling** — both characters modelled in Blender; procedural textures and vertex-colour gradients mean no texture assets ship at all.",
+      "**74,411 lines of upstream features cut** — removed across five deliberate commits after the fork, with a safety tag beforehand and the keep/remove boundary recorded with reasons.",
+      "**Parallel branch development** — four to five feature branches written at once in worktrees, each with its own port band, smoke port and changelog file, meeting shared files only at the hook seam. Every merge conflict was a one-line registration, and all gates passed after the merge (chat 28/28, providers 17/17, vision 19/19, search 22/22, recall 12/12, voice 31/31, misc 45/45, world 15/15).",
+      "**Pre-release security review** — closed two live holes first: loopback was trusted unconditionally with CORS *, so any website open in the browser could read local settings and redirect the key, and the phone relay forwarded LAN requests as if they came from loopback (Host, Sec-Fetch-Site and Origin guards; keys masked and bound to their endpoint). Then SSRF-safe fetch_page (every hop checked after name resolution), Electron fuses, settings at 0600, and zip-slip and zip-bomb limits on backup restore.",
+      "**What a real launch of the packaged app caught** — running it isolated with no node on PATH showed that the headline feature, pets living their day while you are away, depended on a system node and would never have run on a normal user's machine. Added a path where an Electron utilityProcess simulates the last eight days into a cache; the date-seeded determinism means both paths produce the same result, pinned by a smoke test.",
+      "**Player data contract** — with no accounts and no server database, the 'per-user schema' is a folder of JSON files plus browser-storage keys. Each file's owner, write path and backup inclusion are fixed in a table, with a world data version stamp, a migration runner, a key audit and a round-trip smoke test.",
+      "**23 smoke gates** — one per feature, run against a stub model and a sandboxed data folder; the GPU-free groups run in CI (ubuntu, macOS), and the world smoke asserts draw calls ≤ 250. Plus a frozen-bundle boot check and non-macOS platform guards.",
+      "**Pet life, Oct–Nov 2026** — monthly memoirs the two pets co-write about the finished month, time capsules, occasion cards the pets send first, friendship rings kept in the nest, a seventh island, a shared memory of what both pets hear in the room, and a diary-loss root cause (the phone-to-Mac link) traced and closed with daily iCloud backups.",
+      "**3D dishes** — twelve dishes graduated from under the cloche into real 3D models, unified on a single lathe plate part and scaled to real-world size so they sit in one hand. Zero clipping in both pets' hold and eat checks, world smoke 15/15."
     ]
   }
 }
